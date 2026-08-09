@@ -30,7 +30,6 @@ from transformers import (
     get_linear_schedule_with_warmup,
     get_cosine_schedule_with_warmup,
     get_constant_schedule_with_warmup,
-    AdamW,
 )
 
 from trm.config import ModelConfig, TrainingConfig, DataConfig, TRMConfig
@@ -205,7 +204,7 @@ class Trainer:
         """Create optimizer and learning rate scheduler."""
         # Create optimizer
         if self.training_config.optim == "adamw_torch":
-            optimizer = AdamW(
+            optimizer = torch.optim.AdamW(
                 self.model.parameters(),
                 lr=self.training_config.learning_rate,
                 weight_decay=self.training_config.weight_decay,
@@ -222,13 +221,13 @@ class Trainer:
                 )
             except ImportError:
                 print("Warning: Adafactor not available, using AdamW")
-                optimizer = AdamW(
+                optimizer = torch.optim.AdamW(
                     self.model.parameters(),
                     lr=self.training_config.learning_rate,
                     weight_decay=self.training_config.weight_decay,
                 )
         else:
-            optimizer = AdamW(
+            optimizer = torch.optim.AdamW(
                 self.model.parameters(),
                 lr=self.training_config.learning_rate,
                 weight_decay=self.training_config.weight_decay,
