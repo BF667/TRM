@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "trm-train"
+version = "1.0.0"
+authors = [
+    { name = "TRM Team", email = "trm@example.com" }
+]
+description = "Train LLMs from scratch with ease - Simple, powerful, no stress"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Linguistic",
+]
+keywords = [
+    "llm", "language-model", "training", "transformers",
+    "gpt", "from-scratch", "machine-learning", "nlp",
+    "pytorch", "huggingface"
+]
+dependencies = [
+    "torch>=2.0.0",
+    "transformers>=4.35.0",
+    "pyyaml>=6.0",
+    "numpy>=1.24.0",
+    "tqdm>=4.65.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "black>=23.0",
+    "isort>=5.12",
+    "flake8>=6.0",
+]
+hf = [
+    "datasets>=2.14.0",
+]
+logging = [
+    "wandb>=0.15.0",
+    "tensorboard>=2.13.0",
+]
+all = [
+    "datasets>=2.14.0",
+    "wandb>=0.15.0",
+    "tensorboard>=2.13.0",
+    "accelerate>=0.24.0",
+    "deepspeed>=0.11.0",
+]
+
+[project.scripts]
+trm = "trm.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/trm-team/trm"
+Documentation = "https://github.com/trm-team/trm#readme"
+Repository = "https://github.com/trm-team/trm"
+"Bug Tracker" = "https://github.com/trm-team/trm/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.black]
+line-length = 100
+target-version = ['py39', 'py310', 'py311']
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]

@@ -1,0 +1,27 @@
+# TRM Core Dependencies
+torch>=2.0.0
+transformers>=4.35.0
+pyyaml>=6.0
+numpy>=1.24.0
+tqdm>=4.65.0
+
+# Optional: HuggingFace Datasets (for loading HF datasets)
+# datasets>=2.14.0
+
+# Optional: Weights & Biases logging
+# wandb>=0.15.0
+
+# Optional: TensorBoard logging
+# tensorboard>=2.13.0
+
+# Optional: Accelerate for distributed training
+# accelerate>=0.24.0
+
+# Optional: DeepSpeed for large model training
+# deepspeed>=0.11.0
+
+# Development dependencies
+# pytest>=7.0
+# pytest-cov>=4.0
+# black>=23.0
+# isort>=5.12
