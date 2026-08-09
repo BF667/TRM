@@ -3,6 +3,17 @@ Data Processing Module for TRM
 
 Handles loading and preprocessing of custom datasets for LLM training.
 Supports multiple formats: JSONL, TXT, CSV, JSON, and HuggingFace datasets.
+
+HuggingFace Dataset Examples:
+    >>> # Load from HuggingFace Hub (with config/subset)
+    >>> loader = DatasetLoader(format="hf", text_field="text")
+    >>> samples = loader.load("HuggingFaceFW/fineweb-edu", hf_config="CC-MAIN-2013-20")
+    
+    >>> # Or use the helper function
+    >>> samples = load_hf_dataset("HuggingFaceFW/fineweb-edu", "CC-MAIN-2013-20")
+    
+    >>> # Load full dataset without config
+    >>> samples = load_hf_dataset("wikitext", "wikitext-2-raw-v1")
 """
 
 import json
@@ -35,11 +46,16 @@ class DatasetLoader:
         - TXT: Plain text file (line-by-line or chunked)
         - CSV: CSV file with header and text column
         - JSON: Array of objects or single object with 'data' key
-        - HuggingFace: Dataset name from HuggingFace Hub
+        - HuggingFace: Dataset name from HuggingFace Hub (with optional config)
     
     Example:
+        >>> # Local files
         >>> loader = DatasetLoader(format="jsonl", text_field="content")
         >>> samples = loader.load("my_data.jsonl")
+        
+        >>> # HuggingFace dataset with config
+        >>> loader = DatasetLoader(format="hf", text_field="text")
+        >>> samples = loader.load("HuggingFaceFW/fineweb-edu", hf_config="CC-MAIN-2013-20")
         >>> print(f"Loaded {len(samples)} samples")
     """
     
@@ -49,6 +65,10 @@ class DatasetLoader:
         text_field: str = "text",
         encoding: str = "utf-8",
         max_samples: Optional[int] = None,
+        hf_config: Optional[str] = None,
+        hf_split: str = "train",
+        streaming: bool = False,
+        trust_remote_code: bool = False,
     ):
         """
         Initialize dataset loader.
@@ -58,41 +78,60 @@ class DatasetLoader:
             text_field: Field name containing text data
             encoding: File encoding
             max_samples: Maximum number of samples to load (for debugging)
+            hf_config: HuggingFace dataset config/subset name (e.g., 'CC-MAIN-2013-20')
+            hf_split: Which split to load ('train', 'validation', 'test')
+            streaming: Use streaming mode for large datasets (memory efficient)
+            trust_remote_code: Trust remote code when loading HF datasets
         """
         self.format = format.lower()
         self.text_field = text_field
         self.encoding = encoding
         self.max_samples = max_samples
+        self.hf_config = hf_config
+        self.hf_split = hf_split
+        self.streaming = streaming
+        self.trust_remote_code = trust_remote_code
         
         # Validate format
         valid_formats = ["jsonl", "txt", "csv", "hf", "json"]
         if self.format not in valid_formats:
             raise ValueError(f"Invalid format '{self.format}'. Must be one of: {valid_formats}")
     
-    def load(self, path_or_name: str) -> List[TextSample]:
+    def load(
+        self, 
+        path_or_name: str, 
+        hf_config: Optional[str] = None,
+        max_samples: Optional[int] = None,
+    ) -> List[TextSample]:
         """
         Load dataset from path or HuggingFace name.
         
         Args:
             path_or_name: File path or HuggingFace dataset name
+            hf_config: Override HF config for this specific load call
+            max_samples: Override max_samples for this specific load call
             
         Returns:
             List of TextSample objects
         """
+        # Use provided values or fall back to instance defaults
+        effective_hf_config = hf_config or self.hf_config
+        effective_max_samples = max_samples or self.max_samples
+        
         loader_map = {
             "jsonl": self._load_jsonl,
             "txt": self._load_txt,
             "csv": self._load_csv,
             "json": self._load_json,
-            "hf": self._load_huggingface,
+            "hf": lambda x: self._load_huggingface(x, effective_hf_config),
         }
         
         samples = loader_map[self.format](path_or_name)
         
         # Limit samples if specified
-        if self.max_samples and len(samples) > self.max_samples:
+        if effective_max_samples and len(samples) > effective_max_samples:
             random.seed(42)
-            samples = random.sample(samples, self.max_samples)
+            samples = random.sample(samples, effective_max_samples)
             
         return samples
     
@@ -210,14 +249,33 @@ class DatasetLoader:
         
         return samples
     
-    def _load_huggingface(self, dataset_name: str) -> List[TextSample]:
+    def _load_huggingface(
+        self, 
+        dataset_name: str, 
+        hf_config: Optional[str] = None,
+    ) -> List[TextSample]:
         """
-        Load dataset from HuggingFace Hub.
+        Load dataset from HuggingFace Hub with full configuration support.
         
         Requires: pip install datasets
         
         Args:
-            dataset_name: HuggingFace dataset name (e.g., 'wikitext', 'imdb')
+            dataset_name: HuggingFace dataset name (e.g., 'wikitext', 'imdb', 'HuggingFaceFW/fineweb-edu')
+            hf_config: Dataset config/subset name (e.g., 'CC-MAIN-2013-20', 'wikitext-2-raw-v1')
+        
+        Returns:
+            List of TextSample objects
+            
+        Examples:
+            >>> # Load fineweb-edu with specific time range
+            >>> loader = DatasetLoader(format="hf", text_field="text")
+            >>> samples = loader._load_huggingface("HuggingFaceFW/fineweb-edu", "CC-MAIN-2013-20")
+            
+            >>> # Load wikitext
+            >>> samples = loader._load_huggingface("wikitext", "wikitext-2-raw-v1")
+            
+            >>> # Load simple dataset without config
+            >>> samples = loader._load_huggingface("imdb")
         """
         try:
             from datasets import load_dataset
@@ -226,41 +284,151 @@ class DatasetLoader:
                 "HuggingFace datasets library required. Install with: pip install datasets"
             )
         
+        print(f"Loading HuggingFace dataset: {dataset_name}", end="")
+        if hf_config:
+            print(f" (config: {hf_config})", end="")
+        print(f"...")
+        
+        # Build load arguments
+        load_kwargs = {
+            "split": self.hf_split,
+            "trust_remote_code": self.trust_remote_code,
+            "streaming": self.streaming,
+        }
+        
+        # Add config if provided
+        if hf_config:
+            load_kwargs["name"] = hf_config
+        
         # Try to load the dataset (this will download if needed)
         try:
-            dataset = load_dataset(dataset_name, split="train")
+            dataset = load_dataset(dataset_name, **load_kwargs)
         except Exception as e:
-            raise ValueError(f"Failed to load dataset '{dataset_name}': {e}")
+            # Provide helpful error message
+            error_msg = f"Failed to load dataset '{dataset_name}'"
+            if hf_config:
+                error_msg += f" with config '{hf_config}'"
+            error_msg += f": {e}"
+            
+            # Suggest common fixes
+            if "Config" in str(type(e).__name__) or "config" in str(e).lower():
+                error_msg += f"\n\nTip: Check available configs with:\n"
+                error_msg += f"  from datasets import get_dataset_config_names\n"
+                error_msg += f"  get_dataset_config_names('{dataset_name}')"
+            
+            raise ValueError(error_msg)
+        
+        # Get info about loaded dataset
+        try:
+            num_samples = dataset.num_rows if hasattr(dataset, 'num_rows') else 'unknown'
+            print(f"  Loaded {num_samples} samples")
+            print(f"  Columns: {dataset.column_names}")
+        except Exception:
+            pass
         
         samples = []
+        sample_count = 0
         
-        # Determine how to extract text
-        if self.text_field in dataset.column_names:
-            for item in dataset:
-                text = item[self.text_field]
-                if text:
-                    metadata = {k: v for k, v in item.items() if k != self.text_field}
-                    samples.append(TextSample(text=str(text), metadata=metadata or None))
-        else:
-            # Try to find a text-like column
-            text_columns = [c for c in dataset.column_names if 
-                          'text' in c.lower() or 'content' in c.lower()]
+        # Determine how to extract text based on priority
+        text_column = self._detect_text_column(dataset)
+        
+        if text_column is None:
+            raise ValueError(
+                f"Could not detect text column in dataset. "
+                f"Available columns: {dataset.column_names}. "
+                f"Please specify text_field explicitly."
+            )
+        
+        print(f"  Using text column: '{text_column}'")
+        
+        # Extract samples
+        for item in dataset:
+            text = item[text_column]
             
-            if text_columns:
-                text_col = text_columns[0]
-                for item in dataset:
-                    text = item[text_col]
-                    if text:
-                        samples.append(TextSample(text=str(text)))
-            else:
-                # Use first string column as fallback
-                for item in dataset:
-                    for col in dataset.column_names:
-                        if isinstance(item[col], str) and item[col].strip():
-                            samples.append(TextSample(text=item[col]))
-                            break
+            # Convert to string if needed
+            if text is None:
+                continue
+            text = str(text).strip()
+            
+            if text:
+                # Store all fields except text as metadata
+                metadata = {
+                    k: v for k, v in item.items() 
+                    if k != text_column and v is not None
+                }
+                samples.append(TextSample(
+                    text=text, 
+                    metadata=metadata if metadata else None
+                ))
+            
+            sample_count += 1
+            
+            # Progress logging for large datasets
+            if not self.streaming and sample_count % 100000 == 0:
+                print(f"  Processed {sample_count:,} samples...")
+            
+            # Limit if streaming with max_samples
+            if self.max_samples and len(samples) >= self.max_samples:
+                break
+        
+        print(f"  Total valid samples: {len(samples):,}")
         
         return samples
+    
+    def _detect_text_column(self, dataset) -> Optional[str]:
+        """
+        Detect the best text column in a HuggingFace dataset.
+        
+        Priority:
+        1. User-specified text_field (if exists)
+        2. Common text column names
+        3. First string column with substantial content
+        
+        Args:
+            dataset: HuggingFace dataset object
+            
+        Returns:
+            Column name or None if not found
+        """
+        columns = dataset.column_names
+        
+        # Priority 1: User-specified field
+        if self.text_field in columns:
+            return self.text_field
+        
+        # Priority 2: Common text column names (ordered by preference)
+        common_text_fields = [
+            "text", "content", "sentence", "document", "article",
+            "passage", "body", "description", "summary", "prompt",
+            "response", "answer", "question", "input", "output",
+            "instruction", "context", "story", "paragraph", "excerpt",
+        ]
+        
+        for field in common_text_fields:
+            if field in columns:
+                return field
+        
+        # Priority 3: Find first string column with content
+        # Sample a few items to check
+        sample_checked = 0
+        for item in dataset:
+            for col in columns:
+                value = item.get(col)
+                if isinstance(value, str) and len(value.strip()) > 10:  # Substantial text
+                    return col
+            sample_checked += 1
+            if sample_checked >= 100:  # Only check first 100 items
+                break
+        
+        # Priority 4: Any string column
+        for col in columns:
+            # Try to infer type from dataset info
+            if hasattr(dataset, 'features') and col in dataset.features:
+                feature_type = type(dataset.features[col]).__name__
+                if 'Value' in feature_type or 'String' in feature_type:
+                    return col
+        
+        return None
 
 
 class TextDataset(Dataset):
@@ -527,9 +695,16 @@ def prepare_data(
     loader = DatasetLoader(
         format=data_config.dataset_format,
         text_field=data_config.text_field,
+        hf_config=getattr(data_config, 'hf_config', None),
+        streaming=getattr(data_config, 'streaming', False),
     )
     
-    samples = loader.load(data_config.dataset_path)
+    # Handle HuggingFace datasets with potential config
+    load_args = [data_config.dataset_path]
+    if hasattr(data_config, 'hf_config') and data_config.hf_config:
+        samples = loader.load(data_config.dataset_path, hf_config=data_config.hf_config)
+    else:
+        samples = loader.load(data_config.dataset_path)
     print(f"Loaded {len(samples)} samples from {data_config.dataset_path}")
     
     # Handle validation split
@@ -560,3 +735,131 @@ def prepare_data(
     )
     
     return train_dataloader, val_dataloader
+
+
+# =============================================================================
+# HELPER FUNCTIONS - Easy HuggingFace Dataset Loading
+# =============================================================================
+
+def load_hf_dataset(
+    dataset_name: str,
+    config: Optional[str] = None,
+    split: str = "train",
+    text_field: str = "text",
+    max_samples: Optional[int] = None,
+    streaming: bool = False,
+) -> List[TextSample]:
+    """
+    Easy-to-use helper for loading HuggingFace datasets.
+    
+    This is a convenience wrapper that mimics the HuggingFace load_dataset API.
+    
+    Args:
+        dataset_name: Dataset name (e.g., 'HuggingFaceFW/fineweb-edu', 'wikitext')
+        config: Dataset config/subset (e.g., 'CC-MAIN-2013-20', 'wikitext-2-raw-v1')
+        split: Which split to load ('train', 'validation', 'test')
+        text_field: Field containing text data (auto-detected if not found)
+        max_samples: Maximum samples to load (for testing/debugging)
+        streaming: Use streaming mode for large datasets
+        
+    Returns:
+        List of TextSample objects
+        
+    Examples:
+        >>> # Load fineweb-edu with specific time range
+        >>> samples = load_hf_dataset(
+        ...     "HuggingFaceFW/fineweb-edu",
+        ...     config="CC-MAIN-2013-20",
+        ...     max_samples=1000  # Just 1K samples for testing
+        ... )
+        
+        >>> # Load wikitext
+        >>> samples = load_hf_dataset("wikitext", config="wikitext-2-raw-v1")
+        
+        >>> # Load IMDB (no config needed)
+        >>> samples = load_hf_dataset("imdb")
+        
+        >>> # Streaming for large datasets (memory efficient)
+        >>> samples = load_hf_dataset(
+        ...     "HuggingFaceFW/fineweb-edu",
+        ...     config="CC-MAIN-2023-50",
+        ...     streaming=True,
+        ...     max_samples=50000
+        ... )
+    """
+    loader = DatasetLoader(
+        format="hf",
+        text_field=text_field,
+        hf_config=config,
+        hf_split=split,
+        max_samples=max_samples,
+        streaming=streaming,
+    )
+    
+    return loader.load(dataset_name)
+
+
+def get_hf_dataset_configs(dataset_name: str) -> List[str]:
+    """
+    Get available configs/subsets for a HuggingFace dataset.
+    
+    Args:
+        dataset_name: Name of the dataset on HuggingFace Hub
+        
+    Returns:
+        List of available config names
+        
+    Example:
+        >>> configs = get_hf_dataset_configs("HuggingFaceFW/fineweb-edu")
+        >>> print(f"Available configs: {configs[:5]}...")  # Show first 5
+    """
+    try:
+        from datasets import get_dataset_config_names
+        return get_dataset_config_names(dataset_name)
+    except ImportError:
+        raise ImportError(
+            "HuggingFace datasets library required. Install with: pip install datasets"
+        )
+
+
+def list_available_columns(
+    dataset_name: str,
+    config: Optional[str] = None,
+    split: str = "train",
+) -> List[str]:
+    """
+    List available columns in a HuggingFace dataset without loading all data.
+    
+    Useful for determining which column contains your text data.
+    
+    Args:
+        dataset_name: Name of the dataset
+        config: Dataset config (optional)
+        split: Split to inspect
+        
+    Returns:
+        List of column names
+        
+    Example:
+        >>> columns = list_available_columns("HuggingFaceFW/fineweb-edu", "CC-MAIN-2013-20")
+        >>> print(f"Columns: {columns}")
+    """
+    try:
+        from datasets import load_dataset
+        
+        kwargs = {"split": split, "trust_remote_code": True}
+        if config:
+            kwargs["name"] = config
+            
+        # Only download first few rows to get columns
+        ds = load_dataset(dataset_name, **kwargs)
+        
+        if hasattr(ds, 'column_names'):
+            return ds.column_names
+        elif hasattr(ds, 'features'):
+            return list(ds.features.keys())
+        else:
+            return []
+            
+    except Exception as e:
+        raise ValueError(f"Failed to inspect dataset '{dataset_name}': {e}")

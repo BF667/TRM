@@ -30,7 +30,7 @@ __author__ = "TRM Team"
 
 from trm.config import ModelConfig, TrainingConfig, DataConfig
 from trm.trainer import Trainer
-from trm.data import DatasetLoader, TextDataset
+from trm.data import DatasetLoader, TextDataset, load_hf_dataset, get_hf_dataset_configs, list_available_columns
 from trm.model import ModelFactory
 from trm.utils import set_seed, get_device, count_parameters, format_size
 
@@ -43,6 +43,11 @@ __all__ = [
     "DatasetLoader",
     "TextDataset",
     "ModelFactory",
+    # HuggingFace helpers
+    "load_hf_dataset",
+    "get_hf_dataset_configs", 
+    "list_available_columns",
+    # Utils
     "set_seed",
     "get_device",
     "count_parameters",

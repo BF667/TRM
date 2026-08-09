@@ -297,9 +297,20 @@ class DataConfig:
         validation_file: Separate validation file (overrides validation_split)
         preprocessing_num_workers: Number of workers for text preprocessing
         line_by_line: Process text file line by line (True) or as chunks (False)
+        hf_config: HuggingFace dataset config/subset name (e.g., 'CC-MAIN-2013-20')
+        streaming: Use streaming mode for large HuggingFace datasets
         
     Example:
+        >>> # Local file
         >>> config = DataConfig(dataset_path="data.jsonl", max_seq_length=512)
+        
+        >>> # HuggingFace dataset with config
+        >>> config = DataConfig(
+        ...     dataset_path="HuggingFaceFW/fineweb-edu",
+        ...     dataset_format="hf",
+        ...     hf_config="CC-MAIN-2013-20",
+        ...     text_field="text"
+        ... )
     """
     # Dataset Source
     dataset_path: str = ""
@@ -322,6 +333,13 @@ class DataConfig:
     # Tokenizer (optional, uses default if None)
     tokenizer_name: Optional[str] = None  # Custom tokenizer path/name
     special_tokens: Optional[Dict[str, str]] = None  # Additional special tokens
+    
+    # HuggingFace Dataset Options
+    hf_config: Optional[str] = None  # Dataset config/subset (e.g., 'CC-MAIN-2013-20')
+    hf_split: str = "train"  # Which split to load ('train', 'validation', 'test')
+    streaming: bool = False  # Use streaming for large datasets
+    trust_remote_code: bool = False  # Trust remote code when loading HF datasets
+    max_samples: Optional[int] = None  # Limit samples loaded from HF datasets
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary."""
