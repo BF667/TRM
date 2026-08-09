@@ -1,0 +1,162 @@
+# TRM Default Configuration
+# This file contains sensible defaults for training LLMs from scratch
+# Copy this file and modify for your specific needs
+
+# Model Architecture Configuration
+model:
+  # Model type: 'gpt2', 'llama', or 'custom'
+  model_type: "gpt2"
+  
+  # Vocabulary size (50257 = GPT-2 default)
+  vocab_size: 50257
+  
+  # Model dimensions (use presets or set manually)
+  hidden_size: 768           # Embedding/hidden dimension
+  num_hidden_layers: 12      # Number of transformer blocks
+  num_attention_heads: 12    # Attention heads per layer
+  intermediate_size: 3072    # FFN inner dimension (usually 4x hidden)
+  
+  # Sequence length
+  max_position_embeddings: 1024
+  
+  # Regularization
+  dropout: 0.1               # Dropout probability
+  layer_norm_eps: 1e-5       # Layer norm epsilon
+  
+  # Activation function: 'gelu', 'relu', 'silu', 'swiglu'
+  activation_function: "gelu"
+  
+  # Advanced options
+  use_bias: true             # Use bias in linear layers
+  tie_word_embeddings: true  # Tie input/output embeddings
+  
+  # Optional: Load pretrained base model and modify
+  # pretrained_model_name_or_path: null
+  
+  # Optional: Custom tokenizer
+  # tokenizer_name: null
+  
+  # Optional: Additional special tokens
+  # special_tokens:
+  #   pad_token: "<pad>"
+  #   sep_token: "</s>"
+
+# Training Configuration
+training:
+  # Output settings
+  output_dir: "./output"
+  
+  # Core training parameters
+  epochs: 3                  # Number of training epochs
+  batch_size: 8              # Batch size per GPU
+  gradient_accumulation_steps: 1  # Accumulate gradients over N steps
+  
+  # Optimizer settings
+  learning_rate: 5e-5         # Peak learning rate
+  weight_decay: 0.01          # Weight decay for AdamW
+  max_grad_norm: 1.0          # Gradient clipping threshold
+  optim: "adamw_torch"        # Optimizer type
+  
+  # Learning rate schedule
+  warmup_ratio: 0.06          # Warmup as fraction of total steps
+  # warmup_steps: 100          # Or specify exact number
+  lr_scheduler_type: "cosine" # 'linear', 'cosine', 'constant', 'cosine_with_restarts'
+  
+  # Mixed precision (recommended for GPU training)
+  fp16: false                 # FP16 mixed precision
+  bf16: false                 # BF16 mixed precision (Ampere+ GPUs preferred)
+  
+  # Memory optimization
+  gradient_checkpointing: false  # Saves memory, slower training
+  
+  # Data loading
+  dataloader_num_workers: 4   # Parallel data loading workers
+  dataloader_pin_memory: true # Faster CPU→GPU transfer
+  
+  # Checkpointing
+  save_strategy: "epoch"      # 'epoch', 'steps', 'no'
+  save_steps: 500             # Save every N steps
+  save_total_limit: 3         # Keep only last N checkpoints
+  
+  # Evaluation
+  eval_strategy: "epoch"      # 'epoch', 'steps', 'no'
+  eval_steps: 500             # Evaluate every N steps
+  
+  # Logging
+  logging_steps: 100          # Log metrics every N steps
+  
+  # Weights & Biases integration
+  use_wandb: false
+  wandb_project: "trm-training"
+  run_name: null              # Auto-generated if not set
+  
+  # System settings
+  seed: 42                    # Random seed for reproducibility
+  device: "auto"              # 'auto', 'cuda', 'cpu', 'mps'
+  distributed: false          # DDP for multi-GPU
+  
+  # Resume from checkpoint
+  resume_from_checkpoint: null
+  
+  # Debugging
+  # max_train_samples: 1000    # Limit samples for quick testing
+
+# Data Configuration
+data:
+  # Dataset path (required)
+  dataset_path: ""            # Path to your data file
+  
+  # Dataset format
+  dataset_format: "jsonl"     # 'jsonl', 'txt', 'csv', 'json', 'hf'
+  text_field: "text"          # Field containing text in JSON/CSV
+  
+  # Tokenization
+  max_seq_length: 512         # Maximum sequence length
+  truncation: true            # Truncate long sequences
+  padding: true               # Dynamic padding (longest in batch)
+  
+  # Validation
+  validation_split: 0.1       # Fraction for validation (0-1)
+  # validation_file: null      # Separate validation file path
+  
+  # Processing
+  preprocessing_num_workers: 4
+  line_by_line: true          # For txt files
+
+---
+# Quick Reference Presets
+
+# Tiny model (for testing/debugging):
+# model.hidden_size: 64
+# model.num_hidden_layers: 2
+# model.num_attention_heads: 2
+# model.intermediate_size: 256
+# model.max_position_embeddings: 256
+# model.dropout: 0.0
+
+# Mini model (quick experiments):
+# model.hidden_size: 128
+# model.num_hidden_layers: 4
+# model.num_attention_heads: 4
+# model.intermediate_size: 512
+# model.max_position_embeddings: 512
+# model.dropout: 0.0
+
+# GPT-2 Small (standard):
+# model.hidden_size: 768
+# model.num_hidden_layers: 12
+# model.num_attention_heads: 12
+# model.intermediate_size: 3072
+# model.max_position_embeddings: 1024
+
+# GPT-2 Medium:
+# model.hidden_size: 1024
+# model.num_hidden_layers: 24
+# model.num_attention_heads: 16
+# model.intermediate_size: 4096
+
+# For fast training on limited hardware:
+# training.batch_size: 4
+# training.fp16: true
+# training.gradient_checkpointing: true
+# data.max_seq_length: 256
